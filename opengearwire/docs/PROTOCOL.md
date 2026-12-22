@@ -30,6 +30,10 @@ it and any document disagree, the capture wins. Anything marked
   and maps slot to address as `0x10 + slot`.
 - **Ross manuals** for the DRA-8804, MFC-OG3 and OGX-FR (parameter
   meanings; the 8320AR-302 rear module takes two slots).
+- **A second, independent capture**, a non-Ross client (a Cobalt Digital
+  OGCP-9000 hardware panel) against a card, cross-checking the framing,
+  addressing and GET_PARAM/REPORT_PARAM layouts above from a different
+  implementation. See "Interoperability: a second implementation" below.
 
 ## Transport
 
@@ -301,6 +305,37 @@ capture DashBoard changing one harmless setting and changing it back
 (e.g. a card's Reclocker Rate, or Locate Frame on the controller) and
 check: the request layout for an int16[] element (whole array or one
 element?), the reply, and the reports that follow.
+
+## Interoperability: a second implementation
+
+Everything above is Ross DashBoard talking to an OGX frame. A short,
+separate capture of a different, non-Ross openGear client -- a Cobalt
+Digital OGCP-9000 hardware control panel -- reading one card over TCP
+5253 (fixture `fixtures/cobalt-ogcp9000-session.jsonl`, sanitized the
+same way) confirms the framing, addressing (`slot = address - 0x10`),
+GET_PARAM and REPORT_PARAM layouts byte for byte: all 469 card-to-client
+messages in the capture parse with this library's existing, unmodified
+decoder -- no new message type, no disagreement with anything above,
+and no vendor-specific branch needed.
+
+One thing the capture adds: this client, unlike DashBoard in the bundled
+capture, issued no GET_DESCRIPTOR at all for the card -- only GET_PARAM
+and GET_ARRAY_ELEMENT -- because it already had the card's model
+descriptors from an earlier session. That is independent, real-world
+confirmation that caching descriptors by product/revision/OID-list
+(as `opengearwire.cache` does; see "Descriptors are per model, values
+per card" above) is how a real client is expected to behave, not a
+trick specific to this library.
+
+A second, timing-only data point from the same client: with no traffic
+at all from the far end, it closed the TCP connection after **5.0 s**
+of silence (measured by packet capture, cross-checked against the
+client's own connection log) and reconnected after a fixed **1000 ms**.
+This is a different product from DashBoard/the MFC-8322-S above, so the
+number itself does not generalize, but it is one more real client
+enforcing a silence timeout in the few-seconds range -- supporting
+"send *something* within a few seconds" as a sound general rule for
+anything serving OGP to a real client, not a DashBoard-specific guess.
 
 ## Security notes
 
